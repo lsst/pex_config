@@ -1,8 +1,6 @@
 prefix=${pcfiledir}/../..
 includedir=${prefix}/include
 libdir=${prefix}/lib
-doxygen_tag=${prefix}/doc/pex_config.tag
-doxygen_include=${prefix}/doc/pex_config.inc
 lsst_build_requires=python3 pybind11
 
 Name: lsst_pex_config
