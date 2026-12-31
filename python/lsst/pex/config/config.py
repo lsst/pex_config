@@ -47,7 +47,7 @@ import shutil
 import sys
 import tempfile
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from types import GenericAlias
@@ -168,7 +168,31 @@ def _autocast(x, dtype):
         return float(x)
     if dtype is int and isinstance(x, numbers.Integral):
         return int(x)
+    if dtype is str and isinstance(x, str) and type(x) is not str:
+        return str.__str__(x)
     return x
+
+
+def _literal(x):
+    """Format a value so that it can be evaluated without any imports.
+
+    Parameters
+    ----------
+    x : `object`
+        A scalar, or a list or dictionary of scalars.
+
+    Returns
+    -------
+    text : `str`
+        Python expression for the value.
+    """
+    if isinstance(x, float) and not math.isfinite(x):
+        return f"float('{x!r}')"
+    if isinstance(x, Mapping):
+        return "{" + ", ".join(f"{_literal(k)}: {_literal(v)}" for k, v in x.items()) + "}"
+    if isinstance(x, Sequence) and not isinstance(x, str):
+        return "[" + ", ".join(_literal(v) for v in x) + "]"
+    return repr(x)
 
 
 def _typeStr(x):
@@ -686,17 +710,16 @@ class Field(Generic[FieldTypeVar]):
         value = self.__get__(instance)
         fullname = _joinNamePath(instance._name, self.name)
 
-        if self.deprecated and value == self.default:
+        # Skip a deprecated field that never had a value other than the default
+        # of the field.  If it had one, for example from setDefaults, the
+        # default has to be written to get it back.
+        if self.deprecated and all(old == self.default for old, *_ in instance._history[self.name]):
             return
 
         # write full documentation string as comment lines
         # (i.e. first character is #)
         doc = "# " + str(self.doc).replace("\n", "\n# ")
-        if isinstance(value, float) and not math.isfinite(value):
-            # non-finite numbers need special care
-            outfile.write(f"{doc}\n{fullname}=float('{value!r}')\n\n")
-        else:
-            outfile.write(f"{doc}\n{fullname}={value!r}\n\n")
+        outfile.write(f"{doc}\n{fullname}={_literal(value)}\n\n")
 
     def toDict(self, instance):
         """Convert the field value so that it can be set as the value of an

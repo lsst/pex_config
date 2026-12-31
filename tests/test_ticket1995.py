@@ -29,6 +29,8 @@ import math
 import tempfile
 import unittest
 
+import numpy as np
+
 import lsst.pex.config as pexConf
 
 
@@ -38,6 +40,13 @@ class PexTestConfig(pexConf.Config):
     list1 = pexConf.ListField(dtype=int, default=[1, 2], doc="list1")
     f1 = pexConf.Field(dtype=float, doc="f1")
     f2 = pexConf.Field(dtype=float, doc="f2")
+    floats = pexConf.ListField(dtype=float, default=[], doc="floats")
+    table = pexConf.DictField(keytype=str, itemtype=float, default={}, doc="table")
+    strings = pexConf.ListField(dtype=str, default=[], doc="strings")
+    string = pexConf.Field(dtype=str, default="", doc="string")
+    choices = pexConf.ConfigChoiceField(
+        typemap={"a": pexConf.Config}, multi=True, optional=True, default=["a"], doc="choices"
+    )
 
 
 class EqualityTest(unittest.TestCase):
@@ -69,6 +78,29 @@ class LoadSpecialTest(unittest.TestCase):
         self.assertEqual(c1.list1, c2.list1)
         self.assertEqual(c1.f2, c2.f2)
         self.assertTrue(math.isnan(c2.f1))
+
+    def test_containers(self):
+        """Test values in lists and dictionaries, and strings of numpy."""
+        c1 = PexTestConfig()
+        c1.floats = [1.0, math.nan, -math.inf]
+        c1.table = {"a": math.inf, "b": 2.0}
+        c1.strings = np.array(["r", "i"])
+        c1.string = np.array(["z"])[0]
+        c2 = PexTestConfig()
+        c2.loadFromString(c1.saveToString())
+        np.testing.assert_array_equal(c2.floats, c1.floats)
+        self.assertEqual(dict(c2.table), {"a": math.inf, "b": 2.0})
+        self.assertEqual(list(c2.strings), ["r", "i"])
+        self.assertEqual(c2.string, "z")
+        self.assertIs(type(c1.string), str)
+
+    def test_no_selection(self):
+        """Test a field for several choices without any."""
+        c1 = PexTestConfig()
+        c1.choices = None
+        c2 = PexTestConfig()
+        c2.loadFromString(c1.saveToString())
+        self.assertIsNone(c2.choices.names)
 
 
 if __name__ == "__main__":

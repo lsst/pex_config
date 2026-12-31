@@ -612,7 +612,8 @@ class ConfigChoiceField(Field[ConfigInstanceDict]):
         for v in instanceDict.values():
             v._save(outfile)
         if self.multi:
-            outfile.write(f"{fullname}.names={sorted(instanceDict.names)!r}\n")
+            names = None if instanceDict.names is None else sorted(instanceDict.names)
+            outfile.write(f"{fullname}.names={names!r}\n")
         else:
             outfile.write(f"{fullname}.name={instanceDict.name!r}\n")
 
