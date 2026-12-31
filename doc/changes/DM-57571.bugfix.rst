@@ -1,1 +1,4 @@
-Fixed printing the history of fields that hold a list or a dictionary.
+* Fixed printing the history of fields that hold a list or a dictionary.
+* ``Config.compare`` now sees that a ``ConfigurableField`` has another target, even if both targets have the same ``ConfigClass``.
+* More values can be loaded again after they were saved.
+  This was not possible for ``nan`` and ``inf`` in lists and dictionaries, for strings of numpy, for a registry field without a selection, and for a deprecated field that was set back to its default.
