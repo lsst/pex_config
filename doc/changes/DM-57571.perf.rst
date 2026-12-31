@@ -1,0 +1,1 @@
+Sped up loading of long config files by looking up the line numbers of the history only when they are printed.
