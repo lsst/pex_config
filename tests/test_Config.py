@@ -118,6 +118,13 @@ class Deprecation(pexConfig.Config):
     old = pexConfig.Field("Something.", int, default=10, deprecated="not used!")
 
 
+class DeprecationSetDefaults(Deprecation):
+    """A test config that gives a deprecated field another default."""
+
+    def setDefaults(self):
+        self.old = 7
+
+
 class ConfigTest(unittest.TestCase):
     """Tests of basic Config functionality."""
 
@@ -193,6 +200,17 @@ class ConfigTest(unittest.TestCase):
         stream = io.StringIO()
         self.deprecation.saveToStream(stream)
         self.assertIn("config.old=5\n", stream.getvalue())
+
+    def testDeprecationSetDefaults(self):
+        """Test that a deprecated field is written if it was set back from the
+        value of setDefaults to the default of the field.
+        """
+        with self.assertWarns(FutureWarning):
+            config = DeprecationSetDefaults()
+            config.old = 10
+            loaded = DeprecationSetDefaults()
+            loaded.loadFromString(config.saveToString())
+        self.assertEqual(loaded.old, 10)
 
     def testDocstring(self):
         """Test that the docstring is not allowed to be empty."""

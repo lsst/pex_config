@@ -97,6 +97,10 @@ class StackFrame:
     stack trace by the fact that it does not look up the source code until it
     is absolutely necessary, reducing the I/O.
 
+    The line number of an instance made by `fromFrame` is also looked up on
+    demand, because the time for this is proportional to the length of the code
+    before the current instruction, and a stack is made for each assignment.
+
     See Also
     --------
     getStackFrame
@@ -110,9 +114,26 @@ class StackFrame:
         if loc > 0:
             filename = filename[loc + len(self._STRIP) :]
         self.filename = filename
-        self.lineno = lineno
+        self._lineno = lineno
+        self._code = None
+        self._instruction = None
         self.function = function
         self._content = content
+
+    def __getstate__(self):
+        # Code objects can not be pickled.
+        return self.__dict__ | {"_lineno": self.lineno, "_code": None}
+
+    @property
+    def lineno(self):
+        """Line number of file being executed (loaded on demand) (`int`)."""
+        if self._code is not None:
+            for start, end, line in self._code.co_lines():
+                if start <= self._instruction < end:
+                    self._lineno = line
+                    break
+            self._code = None
+        return self._lineno
 
     @property
     def content(self):
@@ -143,10 +164,11 @@ class StackFrame:
         >>> import inspect
         >>> stackFrame = StackFrame.fromFrame(inspect.currentframe())
         """
-        filename = frame.f_code.co_filename
-        lineno = frame.f_lineno
-        function = frame.f_code.co_name
-        return cls(filename, lineno, function)
+        code = frame.f_code
+        result = cls(code.co_filename, None, code.co_name)
+        result._code = code
+        result._instruction = frame.f_lasti
+        return result
 
     def __repr__(self):
         return f"{self.__class__.__name__}({self.filename}, {self.lineno}, {self.function})"

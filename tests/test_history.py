@@ -25,16 +25,54 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import inspect
+import pickle
 import unittest
 
 import lsst.pex.config as pexConfig
 import lsst.pex.config.history as pexConfigHistory
+from lsst.pex.config.callStack import StackFrame
 
 
 class PexTestConfig(pexConfig.Config):
     """Simple test config."""
 
     a = pexConfig.Field("Parameter A", float, default=1.0)
+
+
+class StackFrameTest(unittest.TestCase):
+    """Test the line numbers of stack frames."""
+
+    def testLineNumbers(self):
+        """The line number that is looked up on demand is that of the time at
+        which the instance was made, also after pickling.
+        """
+        expected = []
+        frames = []
+
+        def record():
+            frame = inspect.currentframe().f_back
+            expected.append(frame.f_lineno)
+            frames.append(StackFrame.fromFrame(frame))
+
+        source = """
+def function(n):
+    for _ in range(n):
+        record()
+
+    exec("\\n\\nrecord()")
+record()
+function(
+    2
+); record()
+"""
+        exec(compile(source, "recorded.py", "exec"), {"record": record})
+        self.assertEqual(expected, [7, 4, 4, 3, 10])
+        self.assertIsNotNone(frames[0]._code)
+        copies = pickle.loads(pickle.dumps(frames))
+        self.assertEqual([frame.lineno for frame in frames], expected)
+        self.assertEqual([frame.lineno for frame in copies], expected)
+        self.assertIsNone(frames[0]._code)
 
 
 class HistoryTest(unittest.TestCase):
@@ -83,6 +121,19 @@ class HistoryTest(unittest.TestCase):
         )
 
         self.assertIn("\n    b.update(a=4.0)", output)
+
+    def testContainers(self):
+        """Test that the history of a field with a container can be printed."""
+
+        class ContainerConfig(pexConfig.Config):
+            numbers = pexConfig.ListField[int]("Numbers.", default=[1])
+            names = pexConfig.DictField[str, int]("Names.", default={"a": 1})
+
+        config = ContainerConfig()
+        config.numbers = [1, 2]
+        config.names = {"b": 2}
+        self.assertRegex(config.formatHistory("numbers"), r"(?s)^numbers\n\[1\] .*\n\[1, 2\] ")
+        self.assertRegex(config.formatHistory("names"), r"(?s)^names\n\{'a': 1\} .*\n\{'b': 2\} ")
 
 
 if __name__ == "__main__":

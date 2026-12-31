@@ -151,6 +151,26 @@ class ConfigurableFieldTest(unittest.TestCase):
         self.assertEqual(c.c2.f, r.c2.f)
         self.assertEqual(c.c2.target, r.c2.target)
 
+    def testCompare(self):
+        """Test that configs with different targets are not equal, even if the
+        targets have the same ConfigClass.
+        """
+        c = Config2()
+        r = Config2()
+        self.assertTrue(c.compare(r))
+        c.c2.retarget(Target1)
+        for shortcut in (True, False):
+            messages = []
+            self.assertFalse(c.compare(r, shortcut=shortcut, output=messages.append))
+            self.assertEqual(len(messages), 1)
+            self.assertIn("c2: targets do not match", messages[0])
+        r.c2.retarget(Target1)
+        self.assertTrue(c.compare(r))
+        # A config that was saved and loaded again has the same target.
+        loaded = Config2()
+        loaded.loadFromString(c.saveToString())
+        self.assertTrue(c.compare(loaded))
+
     def testNoPickle(self):
         """Test that pickle support is disabled for the proxy container."""
         c = Config2()

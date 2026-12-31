@@ -227,7 +227,7 @@ class List(collections.abc.MutableSequence[FieldTypeVar]):
             Enable setting the field's history, using the value of the ``at``
             parameter. Default is `True`.
         """
-        if at is None:
+        if setHistory and at is None:
             at = getCallStack()
         self.__setitem__(slice(i, i), [x], at=at, label=label, setHistory=setHistory)
 

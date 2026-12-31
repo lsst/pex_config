@@ -499,9 +499,18 @@ class ConfigurableField(Field[ConfigurableInstance[FieldTypeVar]]):
         -----
         Floating point comparisons are performed by `numpy.allclose`.
         """
-        c1 = getattr(instance1, self.name)._value
-        c2 = getattr(instance2, self.name)._value
+        c1 = getattr(instance1, self.name)
+        c2 = getattr(instance2, self.name)
         name = getComparisonName(
             _joinNamePath(instance1._name, self.name), _joinNamePath(instance2._name, self.name)
         )
-        return compareConfigs(name, c1, c2, shortcut=shortcut, rtol=rtol, atol=atol, output=output)
+        same_target = c1.target == c2.target
+        if not same_target:
+            if output is not None:
+                output(f"{name}: targets do not match; {_typeStr(c1.target)} != {_typeStr(c2.target)}.")
+            if shortcut:
+                return False
+        same_config = compareConfigs(
+            name, c1.value, c2.value, shortcut=shortcut, rtol=rtol, atol=atol, output=output
+        )
+        return same_target and same_config
