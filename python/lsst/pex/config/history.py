@@ -253,7 +253,7 @@ def format(config, name=None, writeSourceLine=True, prefix="", verbose=False):
     msg.append(_colorize(re.sub(r"^root\.", "", fullname), "NAME"))
     for value, output in outputs:
         if value is not None:
-            line = prefix + _colorize(f"{value:<{valueLength}}", "VALUE") + " "
+            line = prefix + _colorize(f"{value!s:<{valueLength}}", "VALUE") + " "
         else:
             line = prefix + _colorize("None", "VALUE") + " "
         for i, vt in enumerate(output):

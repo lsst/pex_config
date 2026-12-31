@@ -122,6 +122,19 @@ class HistoryTest(unittest.TestCase):
 
         self.assertIn("\n    b.update(a=4.0)", output)
 
+    def testContainers(self):
+        """Test that the history of a field with a container can be printed."""
+
+        class ContainerConfig(pexConfig.Config):
+            numbers = pexConfig.ListField[int]("Numbers.", default=[1])
+            names = pexConfig.DictField[str, int]("Names.", default={"a": 1})
+
+        config = ContainerConfig()
+        config.numbers = [1, 2]
+        config.names = {"b": 2}
+        self.assertRegex(config.formatHistory("numbers"), r"(?s)^numbers\n\[1\] .*\n\[1, 2\] ")
+        self.assertRegex(config.formatHistory("names"), r"(?s)^names\n\{'a': 1\} .*\n\{'b': 2\} ")
+
 
 if __name__ == "__main__":
     unittest.main()
